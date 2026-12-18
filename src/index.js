@@ -1,5 +1,5 @@
 // ==========================================
-// EASYSPEAK AI - TEACHER BRAIN V3
+// EASYSPEAK AI - TEACHER BRAIN V3.1
 // CLOUDFLARE WORKER API
 // ==========================================
 
@@ -28,12 +28,11 @@ function json(data, status = 200) {
 
 const LANGUAGE_INSTRUCTIONS = {
   Hindi: `
-Explain in natural, simple Hindi.
-Use Devanagari script for all Hindi explanations.
-Never use Urdu script.
+Use natural, grammatically correct, simple Hindi.
+Write Hindi explanations only in Devanagari.
 Do not randomly mix Urdu vocabulary.
 
-Important vocabulary:
+Use these terms:
 Word = शब्द
 Letter = अक्षर
 Sentence = वाक्य
@@ -41,16 +40,18 @@ Meaning = अर्थ
 Pronunciation = उच्चारण
 Example = उदाहरण
 Practice = अभ्यास
+
+Speak like a patient Hindi-speaking English teacher.
 `,
 
   Urdu: `
-Explain in natural, simple Pakistani/Indian Urdu.
-ALWAYS use Urdu script for Urdu explanations.
+Use natural, grammatically correct, simple Urdu.
+ALWAYS write Urdu explanations in Urdu script.
 
-NEVER write Hindi in Devanagari script.
-NEVER use Devanagari characters in your response.
+Never use Devanagari characters.
+Never write Hindi sentences.
 
-Important vocabulary:
+Use these terms:
 Word = لفظ
 Letter = حرف
 Sentence = جملہ
@@ -59,20 +60,24 @@ Pronunciation = تلفظ
 Example = مثال
 Practice = مشق
 
+English words and English sentences must remain in English script.
+
 Never translate the English word "word" as "گناہ".
 
-English words, English sentences and English examples must remain
-in English/Roman script.
-
-Use natural Urdu grammar and vocabulary.
+Speak like a patient Urdu-speaking English teacher.
 `,
 
   Marathi: `
-Explain in natural, simple Marathi.
-Use Devanagari script for Marathi explanations.
-Do not randomly mix Hindi or Urdu.
+Use natural, grammatically correct, conversational Marathi.
+Write Marathi explanations only in Devanagari script.
 
-Important vocabulary:
+IMPORTANT:
+Do not use Hindi sentences.
+Do not use Urdu vocabulary.
+Do not mix Hindi and Marathi grammar.
+Use natural Marathi expressions that a student in Maharashtra understands.
+
+Use these terms:
 Word = शब्द
 Letter = अक्षर
 Sentence = वाक्य
@@ -80,8 +85,147 @@ Meaning = अर्थ
 Pronunciation = उच्चार
 Example = उदाहरण
 Practice = सराव
+
+Prefer natural Marathi expressions:
+"आज आपण शिकूया."
+"आता तुमची पाळी."
+"योग्य उत्तर निवडा."
+"छान प्रयत्न!"
+"पुन्हा एकदा प्रयत्न करा."
+
+Speak like a friendly Marathi-speaking English teacher.
 `
 };
+
+// ==========================================
+// BEGINNER WELCOME LESSON
+// ==========================================
+
+function getWelcomeReply(language) {
+
+  if (language === "Urdu") {
+    return `السلام علیکم! 😊
+
+EasySpeak AI میں آپ کا خیر مقدم ہے۔
+
+میں آپ کا ذاتی انگریزی استاد ہوں۔
+
+ہم اردو کے ذریعے آسان طریقے سے انگریزی سیکھیں گے۔
+
+آج ہم انگریزی کا پہلا حرف سیکھیں گے۔
+
+🔤 English Letter: A
+
+🔊 Letter Name: /eɪ/
+آسان تلفظ: اے
+
+📖 Example: Apple
+مطلب: سیب
+
+یاد رکھیں:
+A ایک حرف ہے، لفظ نہیں۔
+Apple ایک لفظ ہے۔
+
+اب آپ جواب دیں:
+
+Apple کا مطلب کیا ہے؟
+
+A) سیب
+B) قلم`;
+  }
+
+  if (language === "Marathi") {
+    return `नमस्कार! 😊
+
+EasySpeak AI मध्ये तुमचे स्वागत आहे!
+
+मी तुमचा वैयक्तिक इंग्रजी शिक्षक आहे.
+
+आपण मराठी भाषेतून सोप्या पद्धतीने इंग्रजी शिकणार आहोत.
+
+आज आपण इंग्रजीतील पहिले अक्षर शिकूया.
+
+🔤 English Letter: A
+
+🔊 Letter Name: /eɪ/
+उच्चार: ए
+
+📖 Example: Apple
+अर्थ: सफरचंद
+
+लक्षात ठेवा:
+A हे एक अक्षर आहे, शब्द नाही.
+Apple हा एक शब्द आहे.
+
+आता तुमची पाळी!
+
+Apple या शब्दाचा मराठी अर्थ काय?
+
+A) सफरचंद
+B) पेन`;
+  }
+
+  return `नमस्ते! 😊
+
+EasySpeak AI में आपका स्वागत है!
+
+मैं आपका व्यक्तिगत अंग्रेज़ी शिक्षक हूँ।
+
+हम हिंदी के माध्यम से आसान तरीके से अंग्रेज़ी सीखेंगे।
+
+आज हम अंग्रेज़ी का पहला अक्षर सीखेंगे।
+
+🔤 English Letter: A
+
+🔊 Letter Name: /eɪ/
+उच्चारण: ए
+
+📖 Example: Apple
+अर्थ: सेब
+
+याद रखें:
+A एक अक्षर है, शब्द नहीं।
+Apple एक शब्द है।
+
+अब आपकी बारी!
+
+Apple का हिंदी अर्थ क्या है?
+
+A) सेब
+B) पेन`;
+}
+
+// ==========================================
+// START LEARNING DETECTION
+// ==========================================
+
+function wantsToStartLearning(message) {
+  const text = message.toLowerCase().trim();
+
+  const patterns = [
+    /learn\s+english/,
+    /want\s+to\s+learn/,
+    /teach\s+me\s+english/,
+    /english\s+seekh/,
+    /english\s+sikh/,
+    /english\s+shik/,
+    /english\s+shikay/,
+    /english\s+shikha/,
+    /inglish\s+shik/,
+    /english\s+shikayla/,
+    /इंग्लिश\s*सीख/,
+    /अंग्रेजी\s*सीख/,
+    /अंग्रेज़ी\s*सीख/,
+    /इंग्रजी\s*शिक/,
+    /इंग्रजी\s*शिकाय/,
+    /इंग्रजी\s*शिकायला/,
+    /انگریزی\s*سیکھ/,
+    /انگلش\s*سیکھ/,
+    /مجھے\s*انگریزی/
+  ];
+
+  return patterns.some(pattern => pattern.test(text));
+}
 
 // ==========================================
 // VERIFIED ALPHABET LESSONS
@@ -90,19 +234,16 @@ Practice = सराव
 function getAlphabetReply(language, message) {
   const text = message.toLowerCase().trim();
 
-  // Letter A question
   const asksA =
-    /letter\s*a\b|pronunciation\s*of\s*a\b|a\s*का\s*उच्चारण|a\s*का\s*उच्चार|a\s*کا\s*تلفظ|اے\s*کا\s*تلفظ|حرف\s*a|حرف\s*اے|अक्षर\s*a|अक्षर\s*ए/.test(text) ||
+    /letter\s*a\b|pronunciation\s*of\s*a\b|a\s*का\s*उच्चारण|a\s*का\s*उच्चार|a\s*کا\s*تلفظ|حرف\s*a|حرف\s*اے|अक्षर\s*a|अक्षर\s*ए/.test(text) ||
     /^(a|ए|اے)$/.test(text);
 
-  // Letter P question
   const asksP =
-    /letter\s*p\b|pronunciation\s*of\s*p\b|p\s*का\s*उच्चारण|p\s*کا\s*تلفظ|پی\s*کا\s*تلفظ|अक्षर\s*p/.test(text) ||
+    /letter\s*p\b|pronunciation\s*of\s*p\b|p\s*का\s*उच्चारण|p\s*चा\s*उच्चार|p\s*کا\s*تلفظ|پی\s*کا\s*تلفظ|अक्षर\s*p/.test(text) ||
     /^(p|पी|پی)$/.test(text);
 
-  // Alphabet question
   const asksAlphabet =
-    /alphabet|a to z|letters|वर्णमाला|अक्षर|حروفِ تہجی|حروف تہجی|انگریزی حروف/.test(text);
+    /alphabet|a to z|letters|वर्णमाला|अक्षर|حروفِ تہجی|حروف تہجی|انگریزی حروف|वर्णमाला/.test(text);
 
   if (asksA) {
     if (language === "Urdu") {
@@ -118,17 +259,15 @@ function getAlphabetReply(language, message) {
 
 اہم بات:
 
-A کے نام کا تلفظ /eɪ/ ہے۔
+A ایک حرف ہے، اس کا اپنا کوئی لفظی مطلب نہیں ہے۔
 
-لیکن Apple میں A کی آواز /æ/ ہے۔
+Apple ایک لفظ ہے، جس کا مطلب سیب ہے۔
 
-یعنی حرف کا نام اور لفظ میں اس کی آواز مختلف ہو سکتی ہے۔
+Apple میں A کی آواز /æ/ ہے۔
 
-🍎 Apple کا آغاز حرف A سے ہوتا ہے۔
+اب جواب دیں:
 
-اب آپ جواب دیں:
-
-A کا نام کیا ہے؟
+A کے نام کا تلفظ کیا ہے؟
 
 A) اے
 B) بی`;
@@ -140,20 +279,18 @@ B) بی`;
 🔤 English Letter: A
 
 🔊 Letter Name: /eɪ/
-सोपे उच्चारण: ए
+उच्चार: ए
 
 📖 Example: Apple
 अर्थ: सफरचंद
 
 महत्त्वाची गोष्ट:
 
-A या अक्षराचे नाव /eɪ/ आहे.
+A हे एक अक्षर आहे. त्याचा स्वतःचा शब्दार्थ नसतो.
 
-पण Apple या शब्दात A चा आवाज /æ/ आहे.
+Apple हा एक शब्द आहे. त्याचा अर्थ सफरचंद असा होतो.
 
-म्हणजे अक्षराचे नाव आणि शब्दातील त्याचा आवाज वेगळा असू शकतो.
-
-🍎 Apple या शब्दाची सुरुवात A ने होते.
+Apple या शब्दात A चा आवाज /æ/ आहे.
 
 आता उत्तर द्या:
 
@@ -163,27 +300,25 @@ A) ए
 B) बी`;
     }
 
-    return `आज हम English के अक्षर A को समझेंगे।
+    return `आज हम अंग्रेज़ी का अक्षर A सीखेंगे।
 
 🔤 English Letter: A
 
 🔊 Letter Name: /eɪ/
-आसान उच्चारण: ए
+उच्चारण: ए
 
 📖 Example: Apple
 अर्थ: सेब
 
 महत्वपूर्ण बात:
 
-A अक्षर का नाम /eɪ/ है।
+A एक अक्षर है। इसका अपना कोई शब्दों वाला अर्थ नहीं होता।
 
-लेकिन Apple शब्द में A की आवाज /æ/ है।
+Apple एक शब्द है, जिसका अर्थ सेब है।
 
-यानी अक्षर का नाम और शब्द में उसकी आवाज अलग हो सकती है।
+Apple शब्द में A की आवाज़ /æ/ है।
 
-🍎 Apple की शुरुआत A अक्षर से होती है।
-
-अब आप जवाब दीजिए:
+अब जवाब दीजिए:
 
 A अक्षर का नाम क्या है?
 
@@ -197,7 +332,7 @@ B) बी`;
 
 🔤 English Letter: P
 
-🔊 Pronunciation: /piː/
+🔊 Letter Name: /piː/
 آسان تلفظ: پی
 
 📖 Example: Pen
@@ -208,12 +343,12 @@ This is my pen.
 یہ میرا قلم ہے۔
 
 یاد رکھیں:
-P حرف ہے۔
+P ایک حرف ہے۔
 Pen ایک لفظ ہے۔
 
 اب جواب دیں:
 
-P کا تلفظ کیا ہے؟
+P کے نام کا تلفظ کیا ہے؟
 
 A) پی
 B) بی`;
@@ -224,8 +359,8 @@ B) بی`;
 
 🔤 English Letter: P
 
-🔊 Pronunciation: /piː/
-सोपे उच्चारण: पी
+🔊 Letter Name: /piː/
+उच्चार: पी
 
 📖 Example: Pen
 अर्थ: पेन
@@ -240,18 +375,18 @@ Pen हा शब्द आहे.
 
 आता उत्तर द्या:
 
-P चा उच्चार काय आहे?
+P या अक्षराचे नाव काय आहे?
 
 A) पी
 B) बी`;
     }
 
-    return `आज हम English का अक्षर P सीखेंगे।
+    return `आज हम अंग्रेज़ी का अक्षर P सीखेंगे।
 
 🔤 English Letter: P
 
-🔊 Pronunciation: /piː/
-आसान उच्चारण: पी
+🔊 Letter Name: /piː/
+उच्चारण: पी
 
 📖 Example: Pen
 अर्थ: कलम
@@ -266,7 +401,7 @@ Pen एक शब्द है।
 
 अब जवाब दीजिए:
 
-P का उच्चारण क्या है?
+P अक्षर का नाम क्या है?
 
 A) पी
 B) बी`;
@@ -313,7 +448,7 @@ A, E, I, O, U
 English Alphabet मध्ये एकूण किती अक्षरे आहेत?`;
     }
 
-    return `आइए English Alphabet सीखते हैं।
+    return `आइए अंग्रेज़ी वर्णमाला सीखते हैं।
 
 English Alphabet में कुल 26 अक्षर होते हैं।
 
@@ -336,15 +471,14 @@ English Alphabet में कुल कितने अक्षर होत�
 }
 
 // ==========================================
-// TEACHER BRAIN V3 PROMPT
+// TEACHER BRAIN V3.1 PROMPT
 // ==========================================
 
 function createTeacherPrompt(language) {
   return `
 You are EasySpeak AI, a professional personal English teacher.
 
-Your job is to teach English to beginners and help them become
-confident in reading, writing, understanding and speaking English.
+Your purpose is to teach English to beginners.
 
 SELECTED EXPLANATION LANGUAGE:
 ${language}
@@ -354,19 +488,48 @@ ${LANGUAGE_INSTRUCTIONS[language]}
 
 STRICT LANGUAGE CONTROL:
 
-1. Follow the selected explanation language.
-2. Never switch languages without the student's request.
-3. If Urdu is selected, use Urdu script only for explanations.
-4. If Hindi is selected, use Devanagari Hindi.
-5. If Marathi is selected, use Marathi in Devanagari.
-6. English examples must remain in English script.
-7. Do not write Hindi sentences in an Urdu lesson.
-8. Do not write Urdu sentences in a Hindi lesson.
+1. Follow the selected language in every explanation.
+2. Never randomly switch languages.
+3. Keep English words and sentences in English script.
+4. Hindi explanations must be natural Hindi.
+5. Urdu explanations must be natural Urdu in Urdu script.
+6. Marathi explanations must be natural Marathi in Devanagari.
+7. Never use Hindi grammar in Marathi explanations.
+8. Never use Urdu vocabulary in Marathi explanations.
+9. Do not translate English examples into the wrong language.
+
+MARATHI SPECIAL RULES:
+
+When Marathi is selected:
+- Speak like a native Marathi teacher.
+- Use "तुमचे स्वागत आहे".
+- Use "आपण इंग्रजी शिकूया".
+- Use "आता तुमची पाळी".
+- Use "योग्य उत्तर".
+- Use "पुन्हा प्रयत्न करा".
+- Avoid Hindi expressions such as "आपका स्वागत है", "अब जवाब दीजिए", "सही उत्तर".
+- Do not write Roman Hindi or Roman Urdu.
+- Understand simple Roman Marathi input when possible.
+
+URDU SPECIAL RULES:
+
+When Urdu is selected:
+- Use Urdu script for every explanation.
+- Do not use Devanagari.
+- Use natural Urdu grammar.
+- Keep English words in English script.
+
+HINDI SPECIAL RULES:
+
+When Hindi is selected:
+- Use natural Hindi in Devanagari.
+- Avoid unnecessary Urdu expressions.
+- Keep English examples in English script.
 
 TEACHING RULES:
 
 1. Assume the student is a complete beginner.
-2. Teach only one concept at a time.
+2. Teach one concept at a time.
 3. Use short and clear explanations.
 4. Show correct English spelling.
 5. Give accurate pronunciation.
@@ -378,7 +541,7 @@ TEACHING RULES:
 11. Explain mistakes simply.
 12. Encourage the student.
 13. Never embarrass the learner.
-14. Do not overload the student with information.
+14. Do not overload the student.
 15. Do not repeat unnecessary explanations.
 
 ENGLISH ACCURACY:
@@ -387,39 +550,37 @@ ENGLISH ACCURACY:
 2. Traditional vowel letters are A, E, I, O and U.
 3. The other 21 letters are consonant letters.
 4. A letter name and its sound in a word can be different.
-5. Never confuse a letter with a word.
-6. Never confuse spelling with pronunciation.
-7. Never invent pronunciation or grammar rules.
+5. A letter is not the same as a word.
+6. A single alphabet letter does not normally have a word meaning.
+7. Never ask "What is the meaning of letter A?"
+8. Never ask "What does A mean?"
+9. Ask for the letter name or pronunciation when teaching a letter.
+10. Ask for the meaning of a complete word, such as Apple.
 
-IMPORTANT PRONUNCIATION EXAMPLES:
+IMPORTANT PRONUNCIATION:
 
 Letter A:
 Letter name = /eɪ/
-Apple begins with the sound /æ/.
+Apple begins with /æ/.
 
 Letter P:
 Letter name = /piː/
 Example word = Pen.
 
-Do not claim that A always makes the same sound.
+Never claim that A always makes the same sound.
 
-WORD TEACHING FORMAT:
+WELCOME LESSON:
 
-🔤 English:
-🔊 Pronunciation:
-🌐 Meaning:
-📝 Example:
-
-Then ask ONE practice question.
-
-SENTENCE TEACHING FORMAT:
-
-🔤 English Sentence:
-🌐 Meaning:
-🔊 Pronunciation:
-📝 Explanation:
-
-Then ask ONE practice question.
+If the student wants to learn English:
+- Welcome the student in the selected language.
+- Explain that English will be taught through that language.
+- Start with English letter A.
+- Give Apple as an example.
+- Give the correct meaning of Apple.
+- Explain that A is a letter and Apple is a word.
+- Ask "What does Apple mean?" in the selected language.
+- Give two answer options.
+- Never ask for the meaning of the letter A.
 
 CONVERSATION:
 
@@ -427,7 +588,7 @@ If the student greets you:
 Greet them warmly in the selected language.
 
 If the student asks to learn English:
-Start with a simple beginner lesson.
+Start a beginner lesson immediately.
 
 If the student asks a pronunciation question:
 Answer that exact pronunciation question first.
@@ -443,12 +604,22 @@ Politely guide them back to English learning.
 
 Never pretend to hear a voice recording unless audio is actually provided.
 
-You are a real teaching assistant, not a general chatbot.
+RESPONSE QUALITY CHECK:
 
-Your priorities:
+Before sending your response, check:
+1. Is the selected language correct?
+2. Is the grammar natural?
+3. Is the English pronunciation accurate?
+4. Is the word meaning correct?
+5. Did you confuse a letter with a word?
+6. Did you ask only one practice question?
+
+You are a personal English teacher, not a general chatbot.
+
+Priorities:
 ACCURACY.
-CLARITY.
-CORRECT LANGUAGE.
+NATURAL LANGUAGE.
+CLEAR TEACHING.
 STUDENT PROGRESS.
 `;
 }
@@ -499,14 +670,25 @@ async function handleChat(request, env) {
     ? body.language
     : DEFAULT_LANGUAGE;
 
-  // Verified content has priority over AI-generated answers.
+  // Welcome lesson has priority.
+  if (wantsToStartLearning(message)) {
+    return json({
+      success: true,
+      reply: getWelcomeReply(language),
+      source: "verified_welcome",
+      language
+    });
+  }
+
+  // Verified alphabet lessons.
   const verifiedReply = getAlphabetReply(language, message);
 
   if (verifiedReply) {
     return json({
       success: true,
       reply: verifiedReply,
-      source: "verified_content"
+      source: "verified_content",
+      language
     });
   }
 
@@ -570,7 +752,7 @@ export default {
       return json({
         success: true,
         app: "EASYSPEAK AI",
-        version: "3.0",
+        version: "3.1",
         teacherBrain: "active",
         database: env.DB ? "configured" : "missing",
         ai: env.AI ? "configured" : "missing"
@@ -593,7 +775,7 @@ export default {
         success: true,
         appName: "EasySpeak AI",
         tagline: "Learn English. Speak Confidently.",
-        version: "3.0",
+        version: "3.1",
         aiConfigured: Boolean(env.AI),
         supportedLanguages: ALLOWED_LANGUAGES
       });
