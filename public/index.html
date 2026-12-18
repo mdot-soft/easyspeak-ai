@@ -1,1 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101d3d">
+  <meta name="description" content="Learn English and build speaking confidence with EasySpeak AI.">
+  <title>EasySpeak AI — Learn English. Speak Confidently.</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/assets/easyspeak-logo.jpg" alt="EasySpeak emblem logo">
+      <div><strong>EasySpeak <span>AI</span></strong><small>Powered by M DOT SOFT</small></div>
+    </div>
+    <button class="login-btn" id="loginBtn">Student Login</button>
+  </header>
 
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">YOUR PERSONAL AI ENGLISH TEACHER</p>
+        <h1>Learn English.<br><span>Speak Confidently.</span></h1>
+        <p class="intro">Practice everyday conversations, improve grammar and grow your vocabulary — one day at a time.</p>
+        <div class="hero-actions">
+          <button class="primary-btn" id="startBtn">Start Learning</button>
+          <button class="secondary-btn" id="practiceBtn">Try Speaking Practice</button>
+        </div>
+        <p class="language-note">Learning support: Hindi • Urdu • Marathi • English</p>
+      </div>
+      <div class="logo-card"><img src="/assets/easyspeak-logo.jpg" alt="EasySpeak AI official emblem"></div>
+    </section>
+
+    <section class="section" id="learning">
+      <div class="section-heading"><p class="eyebrow">LEARNING ZONE</p><h2>Choose your practice</h2></div>
+      <div class="feature-grid">
+        <article class="feature"><div class="feature-icon">🎙️</div><h3>AI Speaking</h3><p>Practice natural English conversations and build confidence.</p></article>
+        <article class="feature"><div class="feature-icon">📘</div><h3>Grammar Help</h3><p>Understand grammar with simple explanations and examples.</p></article>
+        <article class="feature"><div class="feature-icon">🔤</div><h3>Vocabulary</h3><p>Learn useful words, meanings and example sentences every day.</p></article>
+        <article class="feature"><div class="feature-icon">💬</div><h3>Real-life Talks</h3><p>Practice at shops, interviews, hotels and everyday situations.</p></article>
+      </div>
+    </section>
+
+    <section class="practice-panel" id="practice">
+      <div><p class="eyebrow">QUICK PRACTICE</p><h2>Let's start with one sentence.</h2><p>“Hello! How are you today?”</p><small>Voice AI will be connected after adding the AI provider key.</small></div>
+      <button class="primary-btn" id="micBtn">🎤 Start Voice Practice</button>
+    </section>
+  </main>
+
+  <footer><strong>EasySpeak AI</strong><span>Learn English. Speak Confidently.</span><small>Powered by M DOT SOFT</small></footer>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

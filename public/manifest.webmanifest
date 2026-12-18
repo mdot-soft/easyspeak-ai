@@ -1,0 +1,10 @@
+{
+  "name": "EasySpeak AI",
+  "short_name": "EasySpeak",
+  "description": "Learn English. Speak Confidently.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fc",
+  "theme_color": "#101d3d",
+  "icons": []
+}
