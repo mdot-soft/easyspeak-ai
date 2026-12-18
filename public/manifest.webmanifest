@@ -1,10 +1,19 @@
 {
-  "name": "EasySpeak AI",
-  "short_name": "EasySpeak",
-  "description": "Learn English. Speak Confidently.",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#f4f7fc",
-  "theme_color": "#101d3d",
-  "icons": []
+"name": "EasySpeak AI",
+"short_name": "EasySpeak",
+"description": "Learn English. Speak Confidently.",
+"start_url": "/",
+"scope": "/",
+"display": "standalone",
+"orientation": "portrait",
+"background_color": "#f4f7fc",
+"theme_color": "#101d3d",
+"icons": [
+{
+"src": "/assets/easyspeak-logo.jpg",
+"sizes": "any",
+"type": "image/jpeg",
+"purpose": "any"
+}
+]
 }
