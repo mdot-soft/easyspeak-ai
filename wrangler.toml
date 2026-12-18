@@ -10,5 +10,6 @@ binding = "ASSETS"
 binding = "DB"
 database_name = "easyspeak-ai-db"
 database_id = "253a2094-55dd-42e1-aaee-be41b00166f9"
+
 [ai]
 binding = "AI"
