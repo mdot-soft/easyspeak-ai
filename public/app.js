@@ -89,12 +89,17 @@ async function sendMessage() {
 
     const data = await response.json();
     loading.remove();
+const reply = document.createElement("div");
+reply.className = "ai-message";
 
-    const reply = document.createElement("div");
-    reply.className = "ai-message";
-    reply.textContent = data.success
-      ? data.reply
-      : data.error || "Please try again.";
+const selectedLanguage =
+  document.getElementById("explanationLanguage")?.value || "Hindi";
+
+reply.dir = selectedLanguage === "Urdu" ? "rtl" : "ltr";
+
+reply.textContent = data.success
+  ? data.reply
+  : data.error || "Please try again.";
     chatBox.appendChild(reply);
   } catch (error) {
     loading.remove();
