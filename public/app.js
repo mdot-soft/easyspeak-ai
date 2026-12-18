@@ -82,8 +82,10 @@ async function sendMessage() {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, language: "Hindi" })
-    });
+      body: JSON.stringify({
+  message,
+  language: document.getElementById("explanationLanguage")?.value || "Hindi"
+})
 
     const data = await response.json();
     loading.remove();
