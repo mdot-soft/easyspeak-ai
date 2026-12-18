@@ -1,203 +1,821 @@
 // ==========================================
-// EASYSPEAK AI - CLOUDFLARE WORKER API
+// EASYSPEAK AI - MAIN JAVASCRIPT
 // Powered by M DOT SOFT
 // ==========================================
 
-const ALLOWED_LANGUAGES = ["Hindi", "Urdu", "Marathi"];
-const DEFAULT_LANGUAGE = "Hindi";
+const STORAGE_KEY = "easyspeak-progress-v2";
 const MAX_MESSAGE_LENGTH = 500;
-const MAX_HISTORY_ITEMS = 6;
-const MAX_HISTORY_CONTENT = 1000;
 
-// Verify this model name in your Cloudflare Workers AI model list before deploying.
-const AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+// ---------- Helpers ----------
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json" }
+const toast = document.getElementById("toast");
+
+function notify(message) {
+  if (!toast) return;
+
+  toast.textContent = message;
+  toast.style.display = "block";
+
+  clearTimeout(window.toastTimer);
+
+  window.toastTimer = setTimeout(() => {
+    toast.style.display = "none";
+  }, 3200);
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getLanguage() {
+  const selector = document.getElementById("explanationLanguage");
+
+  return selector?.value || "Hindi";
+}
+
+// ---------- Basic Navigation ----------
+
+document.getElementById("startBtn")?.addEventListener("click", () => {
+  document.getElementById("learning")?.scrollIntoView({
+    behavior: "smooth"
+  });
+});
+
+document.getElementById("practiceBtn")?.addEventListener("click", () => {
+  document.getElementById("practice")?.scrollIntoView({
+    behavior: "smooth"
+  });
+});
+
+document.getElementById("loginBtn")?.addEventListener("click", () => {
+  notify("Student login coming soon!");
+});
+
+// ==========================================
+// AI CHAT SYSTEM
+// ==========================================
+
+const chatInput = document.getElementById("chatInput");
+const chatBox = document.getElementById("chatMessages");
+const sendBtn = document.getElementById("sendBtn");
+
+async function sendMessage() {
+  if (!chatInput || !chatBox) {
+    notify("Chat interface is not available yet.");
+    return;
+  }
+
+  const message = chatInput.value.trim();
+
+  if (!message) return;
+
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    notify(`Please keep your message under ${MAX_MESSAGE_LENGTH} characters.`);
+    return;
+  }
+
+  const selectedLanguage = getLanguage();
+  const isUrdu = selectedLanguage === "Urdu";
+
+  // Student message
+
+  const userMessage = document.createElement("div");
+
+  userMessage.className = "user-message";
+  userMessage.textContent = message;
+  userMessage.dir = isUrdu ? "rtl" : "ltr";
+
+  chatBox.appendChild(userMessage);
+
+  chatInput.value = "";
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  if (sendBtn) sendBtn.disabled = true;
+
+  // Loading message
+
+  const loading = document.createElement("div");
+
+  loading.className = "ai-message";
+  loading.textContent = "EasySpeak AI is thinking...";
+  loading.dir = isUrdu ? "rtl" : "ltr";
+
+  chatBox.appendChild(loading);
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        message: message,
+        language: selectedLanguage
+      })
+    });
+
+    const data = await response.json();
+
+    loading.remove();
+
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || "AI service error.");
+    }
+
+    const reply = document.createElement("div");
+
+    reply.className = "ai-message";
+    reply.textContent = data.reply;
+    reply.dir = isUrdu ? "rtl" : "ltr";
+
+    chatBox.appendChild(reply);
+
+  } catch (error) {
+    loading.remove();
+
+    const errorMessage = document.createElement("div");
+
+    errorMessage.className = "ai-message";
+    errorMessage.textContent =
+      error.message || "AI connection failed. Please try again.";
+
+    chatBox.appendChild(errorMessage);
+
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+}
+
+sendBtn?.addEventListener("click", sendMessage);
+
+chatInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    sendMessage();
+  }
+});
+
+// ==========================================
+// VOICE INPUT
+// ==========================================
+
+const micBtn = document.getElementById("micBtn");
+
+micBtn?.addEventListener("click", () => {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    notify("Voice recognition is not supported in this browser.");
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  const language = getLanguage();
+
+  const voiceLanguages = {
+    Hindi: "hi-IN",
+    Urdu: "ur-PK",
+    Marathi: "mr-IN"
+  };
+
+  recognition.lang = voiceLanguages[language] || "en-IN";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (event) => {
+    if (!chatInput) return;
+
+    chatInput.value = event.results[0][0].transcript;
+
+    sendMessage();
+  };
+
+  recognition.onerror = () => {
+    notify("Microphone error. Please try again.");
+  };
+
+  recognition.onend = () => {
+    if (micBtn) micBtn.disabled = false;
+  };
+
+  try {
+    recognition.start();
+
+    if (micBtn) micBtn.disabled = true;
+
+    notify("Listening... Speak now.");
+
+  } catch (error) {
+    if (micBtn) micBtn.disabled = false;
+
+    notify("Microphone could not start.");
+  }
+});
+
+// ==========================================
+// VERIFIED ALPHABET DATA
+// ==========================================
+
+const alphabet = [
+  ["A", "اے", "ए", "ए"],
+  ["B", "بی", "बी", "बी"],
+  ["C", "سی", "सी", "सी"],
+  ["D", "ڈی", "डी", "डी"],
+  ["E", "ای", "ई", "ई"],
+  ["F", "ایف", "एफ", "एफ"],
+  ["G", "جی", "जी", "जी"],
+  ["H", "ایچ", "एच", "एच"],
+  ["I", "آئی", "आई", "आय"],
+  ["J", "جے", "जे", "जे"],
+  ["K", "کے", "के", "के"],
+  ["L", "ایل", "एल", "एल"],
+  ["M", "ایم", "एम", "एम"],
+  ["N", "این", "एन", "एन"],
+  ["O", "او", "ओ", "ओ"],
+  ["P", "پی", "पी", "पी"],
+  ["Q", "کیو", "क्यू", "क्यू"],
+  ["R", "آر", "आर", "आर"],
+  ["S", "ایس", "एस", "एस"],
+  ["T", "ٹی", "टी", "टी"],
+  ["U", "یو", "यू", "यू"],
+  ["V", "وی", "वी", "वी"],
+  ["W", "ڈبلیو", "डब्ल्यू", "डब्ल्यू"],
+  ["X", "ایکس", "एक्स", "एक्स"],
+  ["Y", "وائی", "वाई", "वाय"],
+  ["Z", "زیڈ", "ज़ेड", "झेड"]
+];
+
+function alphabetPronunciation(letter) {
+  const language = getLanguage();
+
+  const index = {
+    Urdu: 1,
+    Hindi: 2,
+    Marathi: 3
+  }[language] ?? 2;
+
+  return letter[index];
+}
+
+// ==========================================
+// LESSON DATA - LEVEL 1
+// ==========================================
+
+const lessons = [
+
+  // LESSON 1 - ALPHABET
+
+  {
+    title: "Lesson 1: English Alphabet",
+
+    description: "Learn all 26 English letters and their pronunciation.",
+
+    sections: [
+
+      {
+        heading: "🔤 The 26 English Letters",
+
+        note: "English alphabet has 26 letters.",
+
+        items: alphabet.map(letter => [
+          letter[0],
+          {
+            Urdu: letter[1],
+            Hindi: letter[2],
+            Marathi: letter[3]
+          }
+        ])
+      },
+
+      {
+        heading: "🅰️ Five Vowels",
+
+        note: "There are five vowels in English: A, E, I, O, U.",
+
+        items: [
+          ["A", "Vowel"],
+          ["E", "Vowel"],
+          ["I", "Vowel"],
+          ["O", "Vowel"],
+          ["U", "Vowel"]
+        ]
+      },
+
+      {
+        heading: "🔠 Twenty-One Consonants",
+
+        note: "The remaining 21 letters are consonants.",
+
+        items: [
+          ["B C D F G H J K L M N", "Consonants"],
+          ["P Q R S T V W X Y Z", "Consonants"]
+        ]
+      }
+    ],
+
+    tasks: [
+      "I learned all 26 English letters.",
+      "I practised the pronunciation of A to Z.",
+      "I memorised the five vowels.",
+      "I understood the 21 consonants."
+    ]
+  },
+
+  // LESSON 2 - GREETINGS
+
+  {
+    title: "Lesson 2: Greetings",
+
+    description: "Learn how to greet people in English.",
+
+    sections: [
+      {
+        heading: "👋 Common Greetings",
+
+        items: [
+          ["Hello", "Namaste / Salaam"],
+          ["Good Morning", "Subah bakhair"],
+          ["Good Afternoon", "Dopahar bakhair"],
+          ["Good Evening", "Shaam bakhair"],
+          ["Good Night", "Shab bakhair"]
+        ]
+      },
+
+      {
+        heading: "💬 Practice Sentences",
+
+        items: [
+          ["Hello! How are you?", "Namaste! Aap kaise hain?"],
+          ["I am fine, thank you.", "Main theek hoon, shukriya."],
+          ["Nice to meet you.", "Aapse milkar achha laga."]
+        ]
+      }
+    ],
+
+    tasks: [
+      "I practised Hello and Good Morning.",
+      "I practised How are you?",
+      "I practised I am fine, thank you."
+    ]
+  },
+
+  // LESSON 3 - SELF INTRODUCTION
+
+  {
+    title: "Lesson 3: Self Introduction",
+
+    description: "Learn how to introduce yourself in English.",
+
+    sections: [
+      {
+        heading: "🙋 Introduce Yourself",
+
+        items: [
+          ["My name is Ali.", "Mera naam Ali hai."],
+          ["I am from India.", "Main India se hoon."],
+          ["I live in Maharashtra.", "Main Maharashtra mein rehta hoon."],
+          ["I am learning English.", "Main English seekh raha hoon."],
+          ["Nice to meet you.", "Aapse milkar achha laga."]
+        ]
+      },
+
+      {
+        heading: "💬 Example Conversation",
+
+        items: [
+          ["A: What is your name?", "Aapka naam kya hai?"],
+          ["B: My name is Ali.", "Mera naam Ali hai."],
+          ["A: Where are you from?", "Aap kahan se hain?"],
+          ["B: I am from India.", "Main India se hoon."]
+        ]
+      }
+    ],
+
+    tasks: [
+      "I practised introducing myself.",
+      "I practised asking someone's name.",
+      "I practised saying where I am from."
+    ]
+  },
+
+  // LESSON 4 - BASIC SENTENCES
+
+  {
+    title: "Lesson 4: Basic Sentences",
+
+    description: "Learn simple English sentences for daily life.",
+
+    sections: [
+      {
+        heading: "📘 Daily English Sentences",
+
+        items: [
+          ["I am happy.", "Main khush hoon."],
+          ["I am busy.", "Main busy hoon."],
+          ["I am ready.", "Main taiyaar hoon."],
+          ["I understand.", "Main samajhta hoon."],
+          ["I don't know.", "Mujhe nahi pata."],
+          ["Please help me.", "Meri madad kijiye."],
+          ["Thank you.", "Shukriya."],
+          ["Come here.", "Yahan aaiye."],
+          ["Wait a moment.", "Ek minute rukiye."],
+          ["See you later.", "Baad mein milte hain."]
+        ]
+      }
+    ],
+
+    tasks: [
+      "I read all ten sentences.",
+      "I understood their meanings.",
+      "I spoke five sentences aloud."
+    ]
+  },
+
+  // LESSON 5 - EVERYDAY ENGLISH
+
+  {
+    title: "Lesson 5: Everyday English",
+
+    description: "Use English in everyday situations.",
+
+    sections: [
+      {
+        heading: "🏠 Everyday Conversations",
+
+        items: [
+          ["Where are you going?", "Aap kahan ja rahe hain?"],
+          ["What are you doing?", "Aap kya kar rahe hain?"],
+          ["Can you help me?", "Kya aap meri madad kar sakte hain?"],
+          ["What time is it?", "Kitne baje hain?"],
+          ["I will call you later.", "Main aapko baad mein call karunga."]
+        ]
+      },
+
+      {
+        heading: "💬 At a Shop",
+
+        items: [
+          ["Customer: How much is this?", "Ye kitne ka hai?"],
+          ["Shopkeeper: It is 500 rupees.", "Ye 500 rupaye ka hai."],
+          ["Customer: Can you give me a discount?", "Kya aap discount de sakte hain?"]
+        ]
+      }
+    ],
+
+    tasks: [
+      "I practised everyday questions.",
+      "I practised shop conversation.",
+      "I spoke the sentences aloud."
+    ]
+  }
+];
+
+// ==========================================
+// LESSON ENGINE
+// ==========================================
+
+const courseLesson = document.getElementById("courseLesson");
+const lessonTitle = document.getElementById("lessonTitle");
+const lessonDescription = document.getElementById("lessonDescription");
+const lessonContent = document.getElementById("lessonContent");
+const lessonProgress = document.getElementById("lessonProgress");
+const lessonProgressBar = document.getElementById("lessonProgressBar");
+
+const previousLessonBtn =
+  document.getElementById("previousLessonBtn");
+
+const nextLessonBtn =
+  document.getElementById("nextLessonBtn");
+
+let currentLesson = 0;
+
+let progress = loadProgress();
+
+function loadProgress() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+
+    return saved && typeof saved === "object" ? saved : {};
+
+  } catch {
+    return {};
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    notify("Progress could not be saved on this device.");
+  }
+}
+
+function getLessonDone(index) {
+  const tasks = lessons[index].tasks;
+
+  const saved = Array.isArray(progress[index])
+    ? progress[index]
+    : [];
+
+  return tasks.map((_, i) => saved[i] === true);
+}
+
+function allTasksDone() {
+  return lessons.every((lesson, index) =>
+    getLessonDone(index).every(Boolean)
+  );
+}
+
+// ---------- Translation Helper ----------
+
+function getMeaning(meaning) {
+  if (typeof meaning === "string") {
+    return meaning;
+  }
+
+  const language = getLanguage();
+
+  return meaning?.[language] || meaning?.Hindi || "";
+}
+
+// ---------- Progress ----------
+
+function updateOverallProgress() {
+  const total = lessons.reduce(
+    (sum, lesson) => sum + lesson.tasks.length,
+    0
+  );
+
+  const done = lessons.reduce(
+    (sum, _, index) =>
+      sum + getLessonDone(index).filter(Boolean).length,
+    0
+  );
+
+  const percentage = total
+    ? Math.round((done / total) * 100)
+    : 0;
+
+  if (lessonProgress) {
+    lessonProgress.textContent = percentage + "%";
+  }
+
+  if (lessonProgressBar) {
+    lessonProgressBar.style.width = percentage + "%";
+  }
+}
+
+// ---------- Render Lesson ----------
+
+function renderLesson(index) {
+  const lesson = lessons[index];
+
+  if (!lesson) return;
+
+  const done = getLessonDone(index);
+
+  const language = getLanguage();
+
+  const isUrdu = language === "Urdu";
+
+  const sectionsHtml = lesson.sections
+    .map(section => {
+
+      const items = section.items
+        .map(([english, meaning]) => {
+
+          const translatedMeaning = getMeaning(meaning);
+
+          return `
+            <div class="lesson-word">
+              <strong>${escapeHtml(english)}</strong>
+              <span>${escapeHtml(translatedMeaning)}</span>
+            </div>
+          `;
+
+        })
+        .join("");
+
+      const note = section.note
+        ? `<p class="lesson-note">${escapeHtml(section.note)}</p>`
+        : "";
+
+      return `
+        <div class="lesson-section-content">
+          <h3>${escapeHtml(section.heading)}</h3>
+          ${note}
+          ${items}
+        </div>
+      `;
+
+    })
+    .join("<hr>");
+
+  const tasksHtml = lesson.tasks
+    .map((task, i) => `
+      <label class="lesson-task-item">
+        <input
+          type="checkbox"
+          class="lesson-task"
+          data-task="${i}"
+          ${done[i] ? "checked" : ""}
+        >
+        ${escapeHtml(task)}
+      </label>
+      <br><br>
+    `)
+    .join("");
+
+  if (lessonTitle) {
+    lessonTitle.textContent = lesson.title;
+  }
+
+  if (lessonDescription) {
+    lessonDescription.textContent = lesson.description;
+  }
+
+  if (lessonContent) {
+
+    lessonContent.dir = isUrdu ? "rtl" : "ltr";
+
+    lessonContent.innerHTML = `
+      <div class="lesson-card">
+
+        ${sectionsHtml}
+
+        <hr>
+
+        <h3>📝 Practice Tasks</h3>
+
+        ${tasksHtml}
+
+      </div>
+    `;
+  }
+}
+
+// ---------- Load Lesson ----------
+
+function loadLesson(index) {
+  if (!courseLesson || !lessons[index]) return;
+
+  currentLesson = index;
+
+  renderLesson(index);
+
+  courseLesson.hidden = false;
+
+  updateOverallProgress();
+
+  if (previousLessonBtn) {
+    previousLessonBtn.disabled = currentLesson === 0;
+  }
+
+  if (nextLessonBtn) {
+    nextLessonBtn.disabled = false;
+
+    nextLessonBtn.textContent =
+      currentLesson === lessons.length - 1
+        ? "Complete Course"
+        : "Next Lesson";
+  }
+
+  courseLesson.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
   });
 }
 
-// Keep only valid, recent chat history sent by the frontend.
-function sanitizeHistory(rawHistory) {
-  if (!Array.isArray(rawHistory)) return [];
+// ---------- Save Task Completion ----------
 
-  return rawHistory
-    .filter(
-      (item) =>
-        item &&
-        (item.role === "user" || item.role === "assistant") &&
-        typeof item.content === "string" &&
-        item.content.trim() !== ""
-    )
-    .slice(-MAX_HISTORY_ITEMS)
-    .map((item) => ({
-      role: item.role,
-      content: item.content.slice(0, MAX_HISTORY_CONTENT)
-    }));
-}
+lessonContent?.addEventListener("change", event => {
 
-const languageInstructions = {
-  Hindi: `
-Explain in natural, simple Hindi using Devanagari script.
-Use correct Hindi vocabulary.
-Never use Urdu words accidentally.
-`,
+  const box = event.target;
 
-  Urdu: `
-Explain in natural, grammatically correct Urdu using Urdu script only (no Hindi or Devanagari).
-Keep English words and letters in English script (Roman letters).
-Use standard Pakistani Urdu vocabulary.
-Always use "لفظ" for the English word "word".
-Never translate "word" as "گناہ".
-Use "جملہ" for sentence, "مطلب" for meaning, and "سبق" for lesson.
-Avoid unnatural or machine-translated Urdu.
-
-English alphabet: there are 26 letters. 5 are vowels (A, E, I, O, U) and 21 are consonants.
-When asked about letters, use ONLY these Urdu names:
-A=اے, B=بی, C=سی, D=ڈی, E=ای, F=ایف, G=جی, H=ایچ, I=آئی, J=جے, K=کے, L=ایل, M=ایم,
-N=این, O=او, P=پی, Q=کیو, R=آر, S=ایس, T=ٹی, U=یو, V=وی, W=ڈبلیو, X=ایکس, Y=وائی, Z=زیڈ
-
-Ask exactly ONE question at the end of your answer.
-`,
-
-  Marathi: `
-Explain in natural, simple Marathi using Devanagari script.
-Use correct Marathi vocabulary and grammar.
-`
-};
-
-function buildSystemPrompt(language) {
-  return `
-You are EasySpeak AI, a professional and friendly English teacher.
-
-YOUR STUDENT:
-A complete beginner learning English from zero.
-
-EXPLANATION LANGUAGE:
-${languageInstructions[language]}
-
-TEACHING RULES:
-1. Teach only simple English suitable for beginners.
-2. Explain every difficult concept in the selected language.
-3. Give the English word or sentence first.
-4. Give its correct translation.
-5. Give easy pronunciation in Roman letters.
-6. Give one simple example.
-7. Ask only ONE practice question at a time.
-8. Correct student mistakes politely.
-9. Never invent translations or vocabulary.
-10. Never repeat the same lesson unnecessarily. Use the earlier conversation to continue from where the student stopped.
-11. Keep answers short, clear and structured.
-12. Encourage the student positively.
-
-IMPORTANT:
-When teaching English vocabulary, use the correct meaning.
-For example:
-Hello = नमस्ते (Hindi)
-Hello = السلام علیکم / ہیلو (Urdu)
-Hello = नमस्कार (Marathi)
-
-Never confuse similar-looking or similar-sounding words.
-
-You are an English teacher, not a general chatbot.
-`;
-}
-
-async function handleChat(request, env) {
-  if (!env.AI) {
-    return json({ success: false, error: "AI service is not configured." }, 500);
+  if (!box || !box.classList.contains("lesson-task")) {
+    return;
   }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ success: false, error: "Invalid request." }, 400);
-  }
+  const taskIndex = Number(box.dataset.task);
 
-  const message = typeof body.message === "string" ? body.message.trim() : "";
-  if (!message) {
-    return json({ success: false, error: "Please enter a message." }, 400);
-  }
+  const saved = Array.isArray(progress[currentLesson])
+    ? progress[currentLesson]
+    : [];
 
-  if (message.length > MAX_MESSAGE_LENGTH) {
-    return json(
-      {
-        success: false,
-        error: `Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`
-      },
-      400
-    );
-  }
+  saved[taskIndex] = box.checked;
 
-  const language = ALLOWED_LANGUAGES.includes(body.language)
-    ? body.language
-    : DEFAULT_LANGUAGE;
+  progress[currentLesson] = saved;
 
-  const history = sanitizeHistory(body.history);
+  saveProgress();
 
-  const messages = [
-    { role: "system", content: buildSystemPrompt(language) },
-    ...history,
-    { role: "user", content: message }
-  ];
+  updateOverallProgress();
+});
 
-  try {
-    const result = await env.AI.run(AI_MODEL, {
-      messages,
-      max_tokens: 500,
-      temperature: 0.4
-    });
+// ---------- Course Buttons ----------
 
-    const reply =
-      typeof result?.response === "string" ? result.response.trim() : "";
+document.querySelectorAll(".course-btn").forEach(button => {
 
-    return json({ success: true, reply: reply || "Please try again." });
-  } catch (error) {
-    console.error("AI chat error:", error);
-    return json(
-      { success: false, error: "AI service error. Please try again." },
-      500
-    );
-  }
-}
+  button.addEventListener("click", () => {
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    const path = url.pathname;
+    const level = Number(button.dataset.level);
 
-    if (path === "/api/health") {
-      return json({
-        success: true,
-        app: "EASYSPEAK AI",
-        database: env.DB ? "configured" : "missing",
-        ai: env.AI ? "configured" : "missing"
-      });
+    if (level === 1) {
+      loadLesson(0);
+    } else {
+      notify("This course level is coming soon!");
     }
 
-    if (path === "/api/chat") {
-      if (request.method !== "POST") {
-        return json({ success: false, error: "Method not allowed." }, 405);
-      }
-      return handleChat(request, env);
+  });
+
+});
+
+// ---------- Language Change ----------
+
+document.getElementById("explanationLanguage")
+  ?.addEventListener("change", () => {
+
+    if (courseLesson && !courseLesson.hidden) {
+      renderLesson(currentLesson);
     }
 
-    if (path === "/api/config") {
-      return json({
-        success: true,
-        appName: "EasySpeak AI",
-        tagline: "Learn English. Speak Confidently.",
-        aiConfigured: Boolean(env.AI)
-      });
-    }
+    notify("Learning language updated!");
+  });
 
-    if (path.startsWith("/api/")) {
-      return json({ success: false, error: "API route not found." }, 404);
-    }
+// ---------- Previous Lesson ----------
 
-    return env.ASSETS.fetch(request);
+previousLessonBtn?.addEventListener("click", () => {
+
+  if (currentLesson > 0) {
+    loadLesson(currentLesson - 1);
   }
-};
+
+});
+
+// ---------- Next Lesson ----------
+
+nextLessonBtn?.addEventListener("click", () => {
+
+  if (currentLesson < lessons.length - 1) {
+
+    loadLesson(currentLesson + 1);
+
+    return;
+  }
+
+  if (!allTasksDone()) {
+
+    notify("Please complete all practice tasks first.");
+
+    return;
+  }
+
+  notify("🎉 Congratulations! You completed English Basics!");
+
+  nextLessonBtn.textContent = "Course Completed";
+
+  nextLessonBtn.disabled = true;
+
+});
+
+// ==========================================
+// BACKEND CONFIGURATION CHECK
+// ==========================================
+
+fetch("/api/config")
+  .then(response => {
+
+    if (!response.ok) {
+      throw new Error("Configuration error");
+    }
+
+    return response.json();
+
+  })
+  .then(data => {
+
+    if (!data.success) {
+      notify("Configuration error.");
+    }
+
+  })
+  .catch(() => {
+
+    notify("Backend connection failed.");
+
+  });
+
+// ==========================================
+// EASYSPEAK AI READY
+// POWERED BY M DOT SOFT
+// ==========================================
