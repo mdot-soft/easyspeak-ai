@@ -819,3 +819,16 @@ fetch("/api/config")
 // EASYSPEAK AI READY
 // POWERED BY M DOT SOFT
 // ==========================================
+// EasySpeak AI PWA Registration
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((registration) => {
+        console.log("EasySpeak AI PWA Ready:", registration.scope);
+      })
+      .catch((error) => {
+        console.error("PWA Registration Failed:", error);
+      });
+  });
+}
