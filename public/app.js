@@ -93,4 +93,111 @@ TEACHING RULES:
 12. Encourage the student positively.
 
 IMPORTANT:
-When teaching Eng
+When teaching English vocabulary, use the correct meaning.
+For example:
+Hello = नमस्ते (Hindi)
+Hello = السلام علیکم / ہیلو (Urdu)
+Hello = नमस्कार (Marathi)
+
+Never confuse similar-looking or similar-sounding words.
+
+You are an English teacher, not a general chatbot.
+`;
+}
+
+async function handleChat(request, env) {
+  if (!env.AI) {
+    return json({ success: false, error: "AI service is not configured." }, 500);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ success: false, error: "Invalid request." }, 400);
+  }
+
+  const message = typeof body.message === "string" ? body.message.trim() : "";
+  if (!message) {
+    return json({ success: false, error: "Please enter a message." }, 400);
+  }
+
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return json(
+      {
+        success: false,
+        error: `Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`
+      },
+      400
+    );
+  }
+
+  const language = ALLOWED_LANGUAGES.includes(body.language)
+    ? body.language
+    : DEFAULT_LANGUAGE;
+
+  const history = sanitizeHistory(body.history);
+
+  const messages = [
+    { role: "system", content: buildSystemPrompt(language) },
+    ...history,
+    { role: "user", content: message }
+  ];
+
+  try {
+    const result = await env.AI.run(AI_MODEL, {
+      messages,
+      max_tokens: 500,
+      temperature: 0.4
+    });
+
+    const reply =
+      typeof result?.response === "string" ? result.response.trim() : "";
+
+    return json({ success: true, reply: reply || "Please try again." });
+  } catch (error) {
+    console.error("AI chat error:", error);
+    return json(
+      { success: false, error: "AI service error. Please try again." },
+      500
+    );
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === "/api/health") {
+      return json({
+        success: true,
+        app: "EASYSPEAK AI",
+        database: env.DB ? "configured" : "missing",
+        ai: env.AI ? "configured" : "missing"
+      });
+    }
+
+    if (path === "/api/chat") {
+      if (request.method !== "POST") {
+        return json({ success: false, error: "Method not allowed." }, 405);
+      }
+      return handleChat(request, env);
+    }
+
+    if (path === "/api/config") {
+      return json({
+        success: true,
+        appName: "EasySpeak AI",
+        tagline: "Learn English. Speak Confidently.",
+        aiConfigured: Boolean(env.AI)
+      });
+    }
+
+    if (path.startsWith("/api/")) {
+      return json({ success: false, error: "API route not found." }, 404);
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};
